@@ -4,12 +4,14 @@ import numpy as np
 import pandas as pd
 import pytest
 import joblib
+import sqlite3
 
 from src.config import MODEL_PATH
 from src.pipeline.features import FEATURES
 from src.pipeline.ingest import (
     DIR_DATOS,
     crear_deportistas,
+    guardar_en_sqlite,
     leer_bienestar,
     leer_sesiones,
     limpiar_bienestar,
@@ -137,3 +139,48 @@ def test_el_modelo_guardado_carga_y_predice():
     fila = pd.DataFrame([[np.nan] * len(FEATURES)], columns=FEATURES)
     probabilidad = artefacto["pipeline"].predict_proba(fila)[0, 1]
     assert 0 <= probabilidad <= 1
+
+
+def tablas_minimas(ids):
+    """Devuelve deportistas, sesiones, bienestar y métricas mínimas para guardar_en_sqlite."""
+    deportistas = pd.DataFrame(
+        {"id_deportista": ids, "alias": [f"A-{i:02d}" for i in ids], "equipo": "A", "id_origen": [f"A-{i}" for i in ids]}
+    )
+    sesiones = pd.DataFrame(columns=["id_deportista", "fecha", "duracion", "rpe", "srpe"])
+    bienestar = pd.DataFrame(columns=["id_deportista", "fecha", "fatiga"])
+    metricas = pd.DataFrame({"id_deportista": ids, "fecha": "2021-03-10", "carga_dia": 0.0, "sin_seguimiento": 0})
+    return deportistas, sesiones, bienestar, metricas
+
+
+def test_la_ingesta_conserva_las_predicciones(tmp_path):
+    ruta = tmp_path / "prueba.db"
+    guardar_en_sqlite(ruta, *tablas_minimas([1, 2]))
+
+    conexion = sqlite3.connect(ruta)
+    # Una base de datos antigua podía tener repetidas: se quita el índice para simularlo.
+    conexion.execute("DROP INDEX idx_prediccion_unica")
+    conexion.executemany(
+        """INSERT INTO prediccion VALUES (?, ?, '2021-03-10', '2021-03-11', ?, 'bajo', 'RF', ?, '2026-01-01T00:00:00')""",
+        [
+            (1, 1, 0.1, "1.0"),
+            (2, 1, 0.2, "1.0"),  # repetida de la anterior: se conserva esta, la más reciente
+            (3, 1, 0.3, "1.1"),  # otra versión del modelo: se conserva
+            (4, 2, 0.4, "1.0"),  # deportista que desaparece en la nueva ingesta
+        ],
+    )
+    conexion.commit()
+    conexion.close()
+
+    # Nueva ingesta sin la deportista 2.
+    assert guardar_en_sqlite(ruta, *tablas_minimas([1])) == 2
+
+    conexion = sqlite3.connect(ruta)
+    filas = conexion.execute("SELECT id_prediccion, probabilidad, version FROM prediccion ORDER BY id_prediccion").fetchall()
+    indice = conexion.execute("SELECT name FROM sqlite_master WHERE name = 'idx_prediccion_unica'").fetchone()
+    conexion.close()
+    assert filas == [(2, 0.2, "1.0"), (3, 0.3, "1.1")]
+    assert indice is not None
+
+
+def test_la_ingesta_sin_base_de_datos_previa_no_falla(tmp_path):
+    assert guardar_en_sqlite(tmp_path / "nueva.db", *tablas_minimas([1])) == 0

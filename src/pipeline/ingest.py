@@ -1,7 +1,7 @@
 """Ingesta: lee SoccerMon, limpia los datos y los carga en data/processed y en SQLite.
 
 Uso desde la raíz del repositorio: python -m src.pipeline.ingest
-Aviso: recrea la base de datos, así que borra las predicciones guardadas.
+Recrea la base de datos, pero conserva las predicciones guardadas de las deportistas que siguen existiendo.
 """
 
 import json
@@ -159,9 +159,46 @@ def fechas_a_texto(tabla):
     return tabla.assign(fecha=tabla["fecha"].dt.strftime("%Y-%m-%d"))
 
 
+COLUMNAS_PREDICCION = [
+    "id_prediccion", "id_deportista", "fecha", "fecha_objetivo",
+    "probabilidad", "riesgo", "modelo", "version", "creada_en",
+]
+
+
+def leer_predicciones(ruta):
+    """Lee las predicciones de una base de datos existente. Si no hay, devuelve una tabla vacía."""
+    if not ruta.exists():
+        return pd.DataFrame(columns=COLUMNAS_PREDICCION)
+    conexion = sqlite3.connect(ruta)
+    try:
+        return pd.read_sql_query(f"SELECT {', '.join(COLUMNAS_PREDICCION)} FROM prediccion", conexion)
+    except (sqlite3.Error, pd.errors.DatabaseError) as error:
+        # Una base de datos dañada o sin la tabla no debe impedir la ingesta.
+        print(f"No se pudieron leer las predicciones anteriores: {error}")
+        return pd.DataFrame(columns=COLUMNAS_PREDICCION)
+    finally:
+        conexion.close()
+
+
+def filtrar_predicciones(predicciones, deportistas):
+    """Se queda con las predicciones de deportistas existentes, sin repetidas.
+
+    De cada deportista, fecha y versión del modelo se conserva la más reciente (mayor id),
+    el mismo criterio que la migración de la API.
+    """
+    validas = predicciones[predicciones["id_deportista"].isin(deportistas["id_deportista"])]
+    validas = validas.sort_values("id_prediccion")
+    return validas.drop_duplicates(["id_deportista", "fecha", "version"], keep="last")
+
+
 def guardar_en_sqlite(ruta, deportistas, sesiones, bienestar, metricas):
-    """Recrea la base de datos y carga todas las tablas."""
+    """Recrea la base de datos, carga todas las tablas y conserva las predicciones anteriores.
+
+    Devuelve cuántas predicciones se han conservado.
+    """
     ruta.parent.mkdir(parents=True, exist_ok=True)
+    # Las predicciones no salen de los datos originales: hay que leerlas antes de borrar el archivo.
+    predicciones = filtrar_predicciones(leer_predicciones(ruta), deportistas)
     ruta.unlink(missing_ok=True)
     conexion = sqlite3.connect(ruta)
     try:
@@ -170,9 +207,11 @@ def guardar_en_sqlite(ruta, deportistas, sesiones, bienestar, metricas):
         sesiones.to_sql("sesion", conexion, if_exists="append", index=False)
         bienestar.to_sql("bienestar", conexion, if_exists="append", index=False)
         metricas.to_sql("metricas_derivadas", conexion, if_exists="append", index=False)
+        predicciones.to_sql("prediccion", conexion, if_exists="append", index=False)
         conexion.commit()
     finally:
         conexion.close()
+    return len(predicciones)
 
 
 def mostrar_descartes(titulo, total, descartes):
@@ -209,7 +248,7 @@ def main():
     bienestar.to_csv(DIR_PROCESADOS / "bienestar_limpio.csv", index=False)
     dataset.to_csv(DIR_PROCESADOS / "dataset_modelado.csv", index=False)
 
-    guardar_en_sqlite(
+    conservadas = guardar_en_sqlite(
         DB_PATH,
         deportistas,
         fechas_a_texto(sesiones),
@@ -222,6 +261,7 @@ def main():
     print(f"Reportes de bienestar: {len(bienestar)}")
     print(f"Metricas diarias: {len(metricas_bd)}")
     print(f"Dataset de modelado: {len(dataset)} filas, {int(dataset['etiqueta'].sum())} positivos")
+    print(f"Predicciones conservadas: {conservadas}")
     print(f"Base de datos: {DB_PATH}")
 
 
