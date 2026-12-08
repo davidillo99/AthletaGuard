@@ -1,2 +1,5 @@
 # Los datos originales se guardan byte a byte: Git no debe convertir sus fines de linea.
 data/raw/subjective/** -text
+
+# Los scripts de shell deben llegar con LF a Linux, macOS y la imagen de Docker.
+*.sh text eol=lf

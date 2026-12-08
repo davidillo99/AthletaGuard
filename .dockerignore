@@ -1,0 +1,17 @@
+# Lo que no necesita la imagen: se monta como volumen, se regenera o no es código.
+.git
+.venv
+venv
+**/__pycache__
+.pytest_cache
+.env
+data/processed
+models/*.joblib
+logs
+docs
+notebooks
+tests
+environment
+*.pdf
+*.md
+*.zip
