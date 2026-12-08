@@ -7,14 +7,11 @@ Listado de los problemas conocidos en la entrega NF3. Las métricas proceden de 
 No hay bugs conocidos que impidan el flujo completo. Estos comportamientos pueden parecer errores:
 
 1. **La fecha prevista puede ser de 2022.** Sin fecha, la predicción usa el último día válido, y los datos acaban en 2021. El sistema no trabaja con datos actuales.
-2. **Repetir una predicción crea otra fila.** El histórico registra cada ejecución, aunque el resultado sea el mismo.
-3. **Reejecutar la ingesta borra las predicciones.** La base de datos se recrea por completo.
-4. **`PORT` solo funciona con `python -m src.backend.main`.** El comando `uvicorn` usa `--port` o, por defecto, el 8000.
-5. **Aviso de obsolescencia en las pruebas.** Starlette recomienda sustituir `httpx` por `httpx2` en el cliente de pruebas. No afecta a los resultados.
-6. **Los selectores de fecha admiten días sin datos.** El error se muestra después, al pedir la predicción (422).
-7. **Reentrenar modifica un archivo versionado.** `models/metadata.json` guarda la fecha de entrenamiento, así que aparece como cambiado en Git. Las métricas no cambian.
-8. **El filtro de fechas también afecta al histórico de predicciones.** Se filtra por el día de los datos, por lo que una predicción fuera del periodo elegido no aparece en la tabla.
-9. **Clientes distintos del navegador pueden tardar unos 2 segundos con `localhost`.** El servidor escucha solo en `127.0.0.1`; en la prueba con PowerShell, la petición por `localhost` tardó 2,1 segundos. En el navegador no supone un problema; también se puede usar `http://127.0.0.1:8000`.
+2. **Aviso de obsolescencia en las pruebas.** Starlette recomienda sustituir `httpx` por `httpx2` en el cliente de pruebas. No afecta a los resultados.
+3. **Los selectores de fecha admiten días sin datos.** El error se muestra después, al pedir la predicción (422).
+4. **Reentrenar modifica un archivo versionado.** `models/metadata.json` guarda la fecha de entrenamiento, así que aparece como cambiado en Git. Las métricas no cambian.
+5. **El filtro de fechas también afecta al histórico de predicciones.** Se filtra por el día de los datos, por lo que una predicción fuera del periodo elegido no aparece en la tabla.
+6. **Clientes distintos del navegador pueden tardar unos 2 segundos con `localhost`.** Por defecto el servidor escucha solo en `127.0.0.1` (variable `HOST`); en la prueba con PowerShell, la petición por `localhost` tardó 2,1 segundos. En el navegador no supone un problema; también se puede usar `http://127.0.0.1:8000`.
 
 ## Limitaciones del modelo
 
@@ -61,10 +58,10 @@ No hay bugs conocidos que impidan el flujo completo. Estos comportamientos puede
 | HU03, carga semanal | Completa, con filtro temporal |
 | HU06, evolución de HRV | Sustituida por bienestar |
 | Pruebas del frontend | Comprobación en navegador real, sin pruebas automáticas en el repositorio |
-| Otros sistemas | Solo verificado en Windows 11 con Python 3.14; los comandos de Linux y macOS no se han ejecutado |
+| Otros sistemas | Solo verificado en Windows 11 con Python 3.14; `start.sh` y los comandos de Linux y macOS no se han ejecutado |
 | Portabilidad del modelo | El `.joblib` depende de las versiones instaladas; por eso se regenera en lugar de versionarse |
 | Reproducibilidad | Métricas idénticas al repetir en este equipo; no se ha comprobado en otro hardware |
-| Seguridad | Sin autenticación: pensado solo para uso local |
+| Seguridad | Sin autenticación ni HTTPS: pensado para uso local. Solo cabeceras de seguridad básicas |
 
 ## Pendiente para NF4
 

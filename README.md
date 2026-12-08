@@ -22,48 +22,61 @@ La explicación completa y la comparación con el diseño de NF2 están en [docs
 
 ## Tecnologías
 
-Python 3.14, pandas, NumPy, scikit-learn, joblib, FastAPI, Uvicorn, Pydantic, SQLite, HTML, JavaScript, Chart.js 4.4.9 (incluido en el repositorio) y pytest.
+Python 3.14, pandas, NumPy, scikit-learn, joblib, FastAPI, Uvicorn, Pydantic, SQLite, HTML, JavaScript, Chart.js 4.4.9 (incluido en el repositorio), pytest y Docker.
 
 ## Requisitos previos
 
-- **Python 3.14.** Es la única versión con la que se ha probado el proyecto.
+- **Python 3.14** (o 3.13 como alternativa). El proyecto se ha probado con Python 3.14 en Windows 11.
 - **Git.**
 - **Conexión a internet** solo para clonar e instalar dependencias. El dashboard funciona sin internet.
-- No hacen falta Node, Docker ni un servidor de base de datos.
+- No hacen falta Node ni un servidor de base de datos. Docker es opcional.
 
-## Puesta en marcha desde cero
+## Puesta en marcha con un solo comando
 
-Ejecuta los comandos en este orden, desde la raíz del repositorio. La ingesta y el entrenamiento son obligatorios, porque la base de datos y el modelo no se versionan: se regeneran con estos comandos.
+La base de datos y el modelo no se versionan: el arranque los genera la primera vez y los reutiliza en las siguientes.
 
 ### Windows (PowerShell)
 
 ```powershell
 git clone https://github.com/davidillo99/AthletaGuard.git
 cd AthletaGuard
-py -3.14 -m venv .venv
-.venv\Scripts\activate
-python -m pip install -r requirements.txt
-python -m src.pipeline.ingest
-python -m src.pipeline.train
-uvicorn src.backend.main:app
+.\start.ps1
 ```
 
-Si PowerShell bloquea la activación del entorno, ejecuta antes `Set-ExecutionPolicy -Scope Process RemoteSigned`.
+`start.ps1` crea el entorno virtual `.venv` con Python 3.14 (o 3.13), instala las dependencias solo si cambia `requirements.txt` y ejecuta `python -m src.run`. Si PowerShell bloquea el script, usa `powershell -ExecutionPolicy Bypass -File .\start.ps1`.
 
 ### Linux y macOS
 
 ```bash
 git clone https://github.com/davidillo99/AthletaGuard.git
 cd AthletaGuard
-python3.14 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m src.pipeline.ingest
-python -m src.pipeline.train
-uvicorn src.backend.main:app
+./start.sh
 ```
 
-Estos comandos no se han ejecutado en Linux ni en macOS: el proyecto se ha verificado en Windows 11.
+`start.sh` es el equivalente de `start.ps1`. **No se ha probado** en Linux ni en macOS.
+
+### Docker
+
+```bash
+docker compose up --build
+```
+
+La imagen usa `python:3.14-slim`, escucha en `0.0.0.0:8000` dentro del contenedor y ejecuta `python -m src.run`. Las carpetas `data/processed`, `models` y `logs` se montan como volúmenes, así que la base de datos (con las predicciones), el modelo y los logs se conservan al parar el contenedor. Para detenerlo: `Ctrl+C` o `docker compose down`.
+
+### Qué hace `python -m src.run`
+
+1. Si falta la base de datos o `data/processed/dataset_modelado.csv`, ejecuta la ingesta.
+2. Si falta el modelo (o se acaba de repetir la ingesta), entrena.
+3. Arranca la API y el dashboard con Uvicorn, usando `HOST` y `PORT`.
+
+| Opción | Efecto |
+|---|---|
+| `--reconstruir` | Repite la ingesta y el entrenamiento aunque ya existan |
+| `--solo-preparar` | Prepara datos y modelo sin arrancar el servidor |
+| `--host 0.0.0.0` | Cambia la interfaz de red (por defecto, `HOST`) |
+| `--puerto 9000` | Cambia el puerto (por defecto, `PORT`) |
+
+Las opciones también se pasan a los scripts: `.\start.ps1 --reconstruir`.
 
 ### Uso
 
@@ -75,15 +88,17 @@ Estos comandos no se han ejecutado en Linux ni en macOS: el proyecto se ha verif
 
 Para detener el servidor, pulsa `Ctrl+C`.
 
-**Orden de arranque:** ingesta → entrenamiento → servidor → navegador.
+### Ejecución paso a paso (alternativa)
+
+Con el entorno virtual activado, los pasos se pueden lanzar por separado:
 
 | Comando | Qué hace | Duración aproximada |
 |---|---|---|
-| `python -m src.pipeline.ingest` | Limpia los datos, calcula las features y crea la base de datos | Unos segundos |
+| `python -m src.pipeline.ingest` | Limpia los datos, calcula las features y recrea la base de datos | Unos segundos |
 | `python -m src.pipeline.train` | Entrena y evalúa el modelo y guarda sus métricas | Menos de 1 minuto |
-| `uvicorn src.backend.main:app` | Arranca la API y el dashboard | Unos segundos |
+| `uvicorn src.backend.main:app` | Arranca solo la API y el dashboard (no lee `PORT`: usa `--port`) | Unos segundos |
 
-> Volver a ejecutar la ingesta **recrea la base de datos y borra las predicciones guardadas**.
+Repetir la ingesta recrea la base de datos, pero **conserva las predicciones guardadas** de las deportistas que siguen existiendo.
 
 ## Variables de entorno
 
@@ -93,9 +108,26 @@ Son opcionales: sin ellas se usan los valores por defecto. Para cambiarlas, copi
 |---|---|---|
 | `DB_PATH` | `data/processed/athletaguard.db` | Base de datos SQLite |
 | `MODEL_PATH` | `models/modelo.joblib` | Modelo entrenado |
-| `PORT` | `8000` | Puerto al arrancar con `python -m src.backend.main` |
+| `PORT` | `8000` | Puerto del servidor |
+| `HOST` | `127.0.0.1` | Interfaz de red: `127.0.0.1` solo admite conexiones del propio equipo; la imagen de Docker usa `0.0.0.0` |
+| `LOG_PATH` | `logs/athletaguard.log` | Archivo de logs |
+| `LOG_LEVEL` | `INFO` | Nivel de detalle: `DEBUG`, `INFO`, `WARNING` o `ERROR` |
 
-El comando `uvicorn` no lee `PORT`: para cambiar el puerto, usa `uvicorn src.backend.main:app --port 9000`.
+## Logs
+
+Los mensajes se muestran en la consola y se guardan en `logs/athletaguard.log`, que rota al llegar a 1 MB y conserva 3 copias anteriores. La carpeta `logs/` no se versiona. Se registran:
+
+- los pasos del arranque (ingesta, entrenamiento o reutilización) y su duración;
+- el estado de la base de datos y del modelo al iniciar el servidor;
+- cada petición a la API, con método, ruta, código de respuesta y duración en milisegundos;
+- cada predicción, con deportista, fecha, probabilidad, riesgo y versión del modelo.
+
+Ejemplo:
+
+```text
+2026-12-08 20:01:37 | INFO    | athletaguard.servicios | Predicción 3 | deportista 3 | fecha 2021-12-15 | probabilidad 0.532 | riesgo alto | modelo v1.0
+2026-12-08 20:01:37 | INFO    | athletaguard.api | POST /predict -> 200 (79.7 ms)
+```
 
 ## API
 
@@ -107,6 +139,8 @@ El comando `uvicorn` no lee `PORT`: para cambiar el puerto, usa `uvicorn src.bac
 | `GET /health` | Estado de la base de datos y del modelo |
 
 Errores: `422` si la entrada no es válida o no se puede predecir para esa fecha, `404` si la deportista no existe y `503` si falta el modelo o la base de datos.
+
+Repetir una predicción para la misma deportista, fecha y versión del modelo actualiza la fila existente en lugar de crear otra. Todas las respuestas incluyen las cabeceras `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` y `Referrer-Policy: no-referrer`.
 
 ## Pruebas
 
@@ -125,6 +159,8 @@ data/raw/        Datos originales sin modificar, con su ficha y licencia
 data/processed/  Datos limpios y base de datos (se generan, no se versionan)
 models/          Modelo entrenado (se genera) y metadata.json
 src/config.py    Configuración por variables de entorno
+src/logs.py      Configuración de logs (consola y archivo rotativo)
+src/run.py       Arranque con un solo comando
 src/pipeline/    Ingesta, features y entrenamiento
 src/backend/     API FastAPI, esquemas y servicios
 src/frontend/    Dashboard en HTML, JavaScript y Chart.js
@@ -132,6 +168,10 @@ tests/           Pruebas automatizadas
 notebooks/       Exploración reproducible de los datos
 environment/     Versión de Python utilizada
 docs/            Documentos de NF1 y NF2, documentación de NF3, experimentos y evidencias
+start.ps1        Arranque en Windows
+start.sh         Arranque en Linux y macOS (no probado)
+Dockerfile       Imagen de la aplicación
+docker-compose.yml  Arranque con Docker y volúmenes
 ```
 
 El árbol completo y la explicación por módulo están en [docs/estructura_repo.txt](docs/estructura_repo.txt).
