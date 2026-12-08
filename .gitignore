@@ -28,3 +28,6 @@ subjective (1).zip
 # Material del curso: no se versiona
 docs/NF3_Actividad_Proyecto_IA_Big_Data_2609.pdf
 docs/NF3_Rubrica_Proyecto_IA_Big_Data_2609.pdf
+
+# Logs de ejecución
+logs/

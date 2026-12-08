@@ -23,3 +23,7 @@ def _ruta(variable, por_defecto):
 DB_PATH = _ruta("DB_PATH", "data/processed/athletaguard.db")
 MODEL_PATH = _ruta("MODEL_PATH", "models/modelo.joblib")
 PORT = int(os.getenv("PORT", "8000"))
+# 127.0.0.1 solo acepta conexiones del propio equipo. En Docker se usa 0.0.0.0.
+HOST = os.getenv("HOST", "127.0.0.1")
+LOG_PATH = _ruta("LOG_PATH", "logs/athletaguard.log")
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
