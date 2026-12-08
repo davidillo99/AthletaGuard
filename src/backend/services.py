@@ -1,5 +1,6 @@
 """Servicios del backend: acceso a la base de datos, carga del modelo e inferencia."""
 
+import logging
 import sqlite3
 from contextlib import closing
 from datetime import date, datetime, timedelta
@@ -7,9 +8,11 @@ from datetime import date, datetime, timedelta
 import joblib
 import pandas as pd
 
-from src.backend.models import AVISO_NO_MEDICO
+from src.backend.models import AVISO_NO_MEDICO, SQL_MIGRAR_PREDICCIONES
 from src.config import DB_PATH, MODEL_PATH
 from src.pipeline.train import clasificar_riesgo
+
+logger = logging.getLogger("athletaguard.servicios")
 
 # El modelo se guarda aquí tras cargarlo, para no leer el archivo en cada petición.
 _artefacto = None
@@ -53,8 +56,30 @@ def obtener_modelo():
             _artefacto = joblib.load(MODEL_PATH)
         except Exception as error:
             # Un archivo dañado o de otra versión no debe tumbar el servidor: se responde 503.
-            print(f"No se pudo cargar el modelo {MODEL_PATH}: {error}")
+            logger.error("No se pudo cargar el modelo %s: %s", MODEL_PATH, error)
     return _artefacto
+
+
+def migrar_base_datos():
+    """Aplica a una base de datos anterior a NF4 el índice único de predicciones.
+
+    Borra las predicciones repetidas (se conserva la más reciente) y crea el índice.
+    En una base de datos ya migrada no cambia nada. Devuelve las filas borradas.
+    """
+    if not DB_PATH.exists():
+        return 0
+    try:
+        with closing(obtener_conexion()) as conexion:
+            antes = conexion.total_changes
+            conexion.executescript(SQL_MIGRAR_PREDICCIONES)
+            borradas = conexion.total_changes - antes
+    except sqlite3.Error as error:
+        # Una base de datos dañada no debe impedir arrancar: /health la mostrará como no disponible.
+        logger.error("No se pudo migrar la base de datos %s: %s", DB_PATH, error)
+        return 0
+    if borradas:
+        logger.info("Migración: %s predicciones repetidas eliminadas", borradas)
+    return borradas
 
 
 def base_datos_disponible():
@@ -141,7 +166,8 @@ def obtener_historial(id_deportista, desde=None, hasta=None):
             conexion,
             """SELECT id_prediccion, id_deportista, fecha, fecha_objetivo, probabilidad, riesgo,
                       modelo, version, creada_en
-               FROM prediccion WHERE id_deportista = ?{filtro} ORDER BY id_prediccion DESC""",
+               FROM prediccion WHERE id_deportista = ?{filtro}
+               ORDER BY creada_en DESC, id_prediccion DESC""",
             id_deportista, desde, hasta,
         )
     return {
@@ -216,17 +242,30 @@ def predecir(id_deportista, fecha=None):
             "version": artefacto["version"],
             "creada_en": datetime.now().isoformat(timespec="seconds"),
         }
-        cursor = conexion.execute(
+        # Repetir la predicción de un día con la misma versión del modelo actualiza
+        # la fila existente en lugar de crear otra (índice único idx_prediccion_unica).
+        id_prediccion = conexion.execute(
             """INSERT INTO prediccion
                (id_deportista, fecha, fecha_objetivo, probabilidad, riesgo, modelo, version, creada_en)
-               VALUES (:id_deportista, :fecha, :fecha_objetivo, :probabilidad, :riesgo, :modelo, :version, :creada_en)""",
+               VALUES (:id_deportista, :fecha, :fecha_objetivo, :probabilidad, :riesgo, :modelo, :version, :creada_en)
+               ON CONFLICT (id_deportista, fecha, version) DO UPDATE SET
+                   fecha_objetivo = excluded.fecha_objetivo,
+                   probabilidad = excluded.probabilidad,
+                   riesgo = excluded.riesgo,
+                   modelo = excluded.modelo,
+                   creada_en = excluded.creada_en
+               RETURNING id_prediccion""",
             registro,
-        )
+        ).fetchone()[0]
         conexion.commit()
 
+    logger.info(
+        "Predicción %s | deportista %s | fecha %s | probabilidad %.3f | riesgo %s | modelo v%s",
+        id_prediccion, id_deportista, registro["fecha"], probabilidad, registro["riesgo"], registro["version"],
+    )
     return {
         **registro,
-        "id_prediccion": cursor.lastrowid,
+        "id_prediccion": id_prediccion,
         "alias": deportista["alias"],
         "aviso": AVISO_NO_MEDICO,
     }

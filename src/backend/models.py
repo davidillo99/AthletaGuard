@@ -181,6 +181,7 @@ CREATE TABLE metricas_derivadas (
     UNIQUE (id_deportista, fecha)
 );
 
+-- Una sola predicción por deportista, día y versión del modelo: repetirla la actualiza.
 CREATE TABLE prediccion (
     id_prediccion INTEGER PRIMARY KEY AUTOINCREMENT,
     id_deportista INTEGER NOT NULL REFERENCES deportista(id_deportista),
@@ -192,4 +193,16 @@ CREATE TABLE prediccion (
     version TEXT NOT NULL,
     creada_en TEXT NOT NULL
 );
+
+CREATE UNIQUE INDEX idx_prediccion_unica ON prediccion (id_deportista, fecha, version);
+"""
+
+# Migración para bases de datos creadas antes de NF4, que no tienen el índice único.
+# Se queda con la predicción más reciente (MAX id_prediccion) de cada deportista, fecha y versión.
+SQL_MIGRAR_PREDICCIONES = """
+DELETE FROM prediccion
+WHERE id_prediccion NOT IN (
+    SELECT MAX(id_prediccion) FROM prediccion GROUP BY id_deportista, fecha, version
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_prediccion_unica ON prediccion (id_deportista, fecha, version);
 """

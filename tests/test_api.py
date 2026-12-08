@@ -12,7 +12,7 @@ from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
 
 from src.backend import services
-from src.backend.main import app
+from src.backend.main import CABECERAS_SEGURIDAD, app
 from src.backend.models import SQL_TABLAS
 from src.pipeline.features import FEATURES
 
@@ -171,3 +171,47 @@ def test_el_dashboard_se_sirve_en_la_raiz(cliente):
     respuesta = cliente.get("/")
     assert respuesta.status_code == 200
     assert "text/html" in respuesta.headers["content-type"]
+
+
+def test_repetir_una_prediccion_no_crea_otra_fila(cliente):
+    primera = cliente.post("/predict", json={"id_deportista": 1, "fecha": DIA_VALIDO}).json()
+    segunda = cliente.post("/predict", json={"id_deportista": 1, "fecha": DIA_VALIDO}).json()
+    assert segunda["id_prediccion"] == primera["id_prediccion"]
+    assert segunda["probabilidad"] == primera["probabilidad"]
+    predicciones = cliente.get("/athletes/1/history").json()["predicciones"]
+    assert [p["id_prediccion"] for p in predicciones] == [primera["id_prediccion"]]
+
+
+def test_migracion_elimina_repetidas_y_crea_el_indice(cliente):
+    # Base de datos anterior a NF4: sin índice único y con dos filas del mismo día y versión.
+    conexion = sqlite3.connect(services.DB_PATH)
+    conexion.execute("DROP INDEX idx_prediccion_unica")
+    for probabilidad in (0.1, 0.9):
+        conexion.execute(
+            """INSERT INTO prediccion (id_deportista, fecha, fecha_objetivo, probabilidad, riesgo, modelo, version, creada_en)
+               VALUES (1, ?, '2021-03-11', ?, 'bajo', 'ModeloPrueba', 'test', '2026-01-01T00:00:00')""",
+            (DIA_VALIDO, probabilidad),
+        )
+    conexion.commit()
+    conexion.close()
+
+    assert services.migrar_base_datos() == 1
+    # Se conserva la más reciente y una segunda migración no cambia nada.
+    predicciones = cliente.get("/athletes/1/history").json()["predicciones"]
+    assert [p["probabilidad"] for p in predicciones] == [0.9]
+    assert services.migrar_base_datos() == 0
+    # Con el índice ya creado, predecir de nuevo actualiza esa misma fila.
+    nueva = cliente.post("/predict", json={"id_deportista": 1, "fecha": DIA_VALIDO}).json()
+    assert nueva["id_prediccion"] == predicciones[0]["id_prediccion"]
+
+
+@pytest.mark.parametrize("ruta", ["/health", "/"])
+def test_cabeceras_de_seguridad(cliente, ruta):
+    cabeceras = cliente.get(ruta).headers
+    for nombre, valor in CABECERAS_SEGURIDAD.items():
+        assert cabeceras[nombre] == valor
+    assert CABECERAS_SEGURIDAD == {
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+    }
