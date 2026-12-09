@@ -1,5 +1,6 @@
 """Servicios del backend: acceso a la base de datos, carga del modelo e inferencia."""
 
+import json
 import logging
 import sqlite3
 from contextlib import closing
@@ -9,7 +10,7 @@ import joblib
 import pandas as pd
 
 from src.backend.models import AVISO_NO_MEDICO, SQL_MIGRAR_PREDICCIONES
-from src.config import DB_PATH, MODEL_PATH
+from src.config import DB_PATH, MODEL_PATH, RAIZ
 from src.pipeline.train import clasificar_riesgo
 
 logger = logging.getLogger("athletaguard.servicios")
@@ -111,6 +112,49 @@ SQL_DEPORTISTAS = """
     FROM deportista d
     JOIN metricas_derivadas m ON m.id_deportista = d.id_deportista
 """
+
+
+# Métricas de evaluación que genera el entrenamiento (versionadas en el repositorio).
+DIR_EXPERIMENTOS = RAIZ / "docs" / "experiments"
+
+
+def _leer_metricas(version):
+    """Devuelve el resumen de test de una versión del modelo, o None si no existe el archivo."""
+    ruta = DIR_EXPERIMENTOS / f"metricas_v{version}.json"
+    try:
+        test = json.loads(ruta.read_text(encoding="utf-8"))["test"]
+    except (OSError, ValueError, KeyError):
+        return None
+    return {
+        "auc_pr": test["modelo"]["auc_pr"],
+        "auc_pr_persistencia": test["referencias"]["persistencia"]["auc_pr"],
+        "auc_pr_dummy": test["referencias"]["dummy"]["auc_pr"],
+        "por_equipo": {equipo: datos["auc_pr"] for equipo, datos in test["por_equipo"].items()},
+    }
+
+
+def obtener_info_modelo():
+    """Resume el modelo en servicio para GET /model: versión, fecha, umbrales, métricas y uso."""
+    artefacto = obtener_modelo()
+    if artefacto is None:
+        raise ModeloNoDisponible("No hay modelo cargado. Ejecuta: python -m src.run")
+    try:
+        with closing(obtener_conexion()) as conexion:
+            predicciones = conexion.execute(
+                "SELECT COUNT(*) FROM prediccion WHERE version = ?", (artefacto["version"],)
+            ).fetchone()[0]
+    except (BaseDatosNoDisponible, sqlite3.Error):
+        predicciones = None
+    return {
+        "modelo": artefacto["modelo"],
+        "version": artefacto["version"],
+        "fecha_entrenamiento": artefacto.get("fecha_entrenamiento"),
+        "num_features": len(artefacto["features"]),
+        "umbrales": artefacto["umbrales"],
+        "metricas_test": _leer_metricas(artefacto["version"]),
+        "predicciones_registradas": predicciones,
+        "aviso": AVISO_NO_MEDICO,
+    }
 
 
 def listar_deportistas():

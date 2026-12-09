@@ -118,6 +118,30 @@ class RespuestaSalud(BaseModel):
     aviso: str
 
 
+class MetricasTest(BaseModel):
+    """AUC-PR del modelo en el periodo de test, frente a las referencias y por equipo."""
+
+    auc_pr: float
+    auc_pr_persistencia: float
+    auc_pr_dummy: float
+    por_equipo: dict[str, float]
+
+
+class RespuestaModelo(BaseModel):
+    """Salida de GET /model: qué modelo está en servicio y cómo rindió en test."""
+
+    model_config = ConfigDict(protected_namespaces=())
+
+    modelo: str
+    version: str
+    fecha_entrenamiento: str | None
+    num_features: int
+    umbrales: dict[str, float]
+    metricas_test: MetricasTest | None
+    predicciones_registradas: int | None
+    aviso: str
+
+
 # Definición de las tablas SQLite. Los nombres siguen las entidades de NF2 §6.1.
 # La tabla bienestar es nueva: sustituye a las columnas de HRV, que SoccerMon no tiene.
 SQL_TABLAS = """

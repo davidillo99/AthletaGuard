@@ -8,6 +8,7 @@ from src.backend import services
 from src.backend.models import (
     Deportista,
     RespuestaHistorial,
+    RespuestaModelo,
     RespuestaPrediccion,
     RespuestaSalud,
     SolicitudPrediccion,
@@ -20,6 +21,15 @@ router = APIRouter()
 def health():
     """Indica si el servicio tiene base de datos y modelo disponibles."""
     return services.obtener_salud()
+
+
+@router.get("/model", response_model=RespuestaModelo)
+def get_model():
+    """Informa del modelo en servicio: versión, fecha de entrenamiento, umbrales y métricas de test."""
+    try:
+        return services.obtener_info_modelo()
+    except services.ModeloNoDisponible as error:
+        raise HTTPException(status_code=503, detail=str(error))
 
 
 @router.get("/athletes", response_model=list[Deportista])

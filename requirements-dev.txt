@@ -1,0 +1,4 @@
+# Dependencias solo para desarrollo: pruebas de navegador.
+# La aplicación no las necesita para funcionar.
+-r requirements.txt
+playwright==1.65.3

@@ -20,7 +20,7 @@ from src.logs import configurar_logs
 logger = configurar_logs().getChild("api")
 
 # Rutas de la API que se registran en el log. Los archivos del dashboard no.
-RUTAS_API = ("/health", "/athletes", "/predict")
+RUTAS_API = ("/health", "/model", "/athletes", "/predict")
 
 # Cabeceras de seguridad básicas: el navegador no adivina tipos de archivo,
 # la página no se puede incrustar en otra web y no se envía la URL a terceros.

@@ -232,6 +232,11 @@ async function cargarHistorial() {
   const d = historial.deportista;
   elemento("resumen-deportista").textContent =
     `${d.alias} (${d.equipo}): datos del ${d.fecha_primera} al ${d.fecha_ultima}.`;
+  // Los calendarios solo permiten fechas con datos: se evitan errores 422 evitables.
+  for (const id of ["desde", "hasta", "fecha-prediccion"]) {
+    elemento(id).min = d.fecha_primera;
+    elemento(id).max = d.fecha_ultima;
+  }
   dibujarHistorial(historial);
   dibujarTablas(historial);
 }
@@ -248,6 +253,7 @@ async function ejecutar(accion) {
 async function calcularRiesgo() {
   const boton = elemento("boton-predecir");
   boton.disabled = true;
+  boton.textContent = "Calculando...";
   elemento("resultado").hidden = true;
   try {
     const cuerpo = { id_deportista: Number(elemento("deportista").value) };
@@ -259,8 +265,10 @@ async function calcularRiesgo() {
     });
     mostrarResultado(prediccion);
     await cargarHistorial();
+    cargarModelo();
   } finally {
     boton.disabled = false;
+    boton.textContent = "Calcular riesgo";
   }
 }
 
@@ -271,8 +279,39 @@ async function comprobarServicio() {
     : "Servicio degradado: falta la base de datos o el modelo. Revisa el README.";
 }
 
+/** Muestra qué modelo está en servicio y cómo rindió en test (GET /model). */
+async function cargarModelo() {
+  let info;
+  try {
+    info = await llamarApi("/model");
+  } catch (error) {
+    elemento("resumen-modelo").textContent = `No se puede consultar el modelo: ${error.message}`;
+    return;
+  }
+  elemento("resumen-modelo").textContent =
+    `${info.modelo} v${info.version}, entrenado el ${(info.fecha_entrenamiento ?? "?").replace("T", " ")} ` +
+    `con ${info.num_features} variables.`;
+  const filas = [
+    ["Umbral de riesgo moderado", formatear(info.umbrales.moderado, 3)],
+    ["Umbral de riesgo alto", formatear(info.umbrales.alto, 3)],
+  ];
+  const m = info.metricas_test;
+  if (m) {
+    filas.push(
+      ["AUC-PR en test (modelo)", formatear(m.auc_pr, 3)],
+      ["AUC-PR en test (persistencia / dummy)", `${formatear(m.auc_pr_persistencia, 3)} / ${formatear(m.auc_pr_dummy, 3)}`],
+      ...Object.entries(m.por_equipo).map(([equipo, auc]) => [`AUC-PR en test (${equipo})`, formatear(auc, 3)]),
+    );
+  }
+  if (info.predicciones_registradas !== null) {
+    filas.push(["Predicciones registradas con esta versión", String(info.predicciones_registradas)]);
+  }
+  rellenarTabla("tabla-modelo", filas, [(f) => f[0], (f) => f[1]], "Sin datos del modelo.");
+}
+
 async function iniciar() {
   await comprobarServicio();
+  cargarModelo();
   const deportistas = await llamarApi("/athletes");
   const selector = elemento("deportista");
   for (const d of deportistas) selector.add(new Option(`${d.alias} (${d.equipo})`, d.id_deportista));

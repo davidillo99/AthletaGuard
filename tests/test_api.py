@@ -215,3 +215,33 @@ def test_cabeceras_de_seguridad(cliente, ruta):
         "X-Frame-Options": "DENY",
         "Referrer-Policy": "no-referrer",
     }
+
+
+def test_model_informa_de_la_version_y_cuenta_predicciones(cliente):
+    info = cliente.get("/model").json()
+    assert info["modelo"] == "ModeloPrueba"
+    assert info["version"] == "test"
+    assert info["umbrales"] == {"moderado": 0.3, "alto": 0.6}
+    # No existe docs/experiments/metricas_vtest.json: las métricas se omiten sin error.
+    assert info["metricas_test"] is None
+    assert info["predicciones_registradas"] == 0
+
+    cliente.post("/predict", json={"id_deportista": 1, "fecha": DIA_VALIDO})
+    assert cliente.get("/model").json()["predicciones_registradas"] == 1
+
+
+def test_model_lee_las_metricas_de_su_version(cliente, tmp_path, monkeypatch):
+    (tmp_path / "metricas_vtest.json").write_text(
+        '{"test": {"modelo": {"auc_pr": 0.47}, "referencias": {"persistencia": {"auc_pr": 0.25},'
+        ' "dummy": {"auc_pr": 0.16}}, "por_equipo": {"TeamA": {"auc_pr": 0.52}}}}',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(services, "DIR_EXPERIMENTOS", tmp_path)
+    metricas = cliente.get("/model").json()["metricas_test"]
+    assert metricas == {"auc_pr": 0.47, "auc_pr_persistencia": 0.25, "auc_pr_dummy": 0.16, "por_equipo": {"TeamA": 0.52}}
+
+
+def test_model_sin_modelo_devuelve_503(cliente, tmp_path, monkeypatch):
+    monkeypatch.setattr(services, "MODEL_PATH", tmp_path / "no_existe.joblib")
+    monkeypatch.setattr(services, "_artefacto", None)
+    assert cliente.get("/model").status_code == 503

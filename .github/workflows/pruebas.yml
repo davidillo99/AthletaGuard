@@ -1,0 +1,27 @@
+# Integración continua: en cada push y pull request se instalan las dependencias
+# y se ejecutan todas las pruebas, incluidas las de navegador (Playwright + Chromium).
+name: Pruebas
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Instalar Chromium para las pruebas de navegador
+        run: python -m playwright install --with-deps chromium
+
+      - name: Ejecutar las pruebas
+        run: python -m pytest -v
