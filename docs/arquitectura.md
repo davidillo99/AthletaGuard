@@ -1,38 +1,52 @@
 # Arquitectura real implementada
 
-La entrega NF3 implementa las capas diseñadas en NF2 §4. Las diferencias frente al diseño son decisiones conscientes, justificadas en la tabla de este documento.
+La entrega final (NF4) implementa las capas diseñadas en NF2 §4 y añade el arranque con un solo comando, logs, el endpoint `/model`, Docker e integración continua. Las diferencias frente al diseño son decisiones conscientes, justificadas en la tabla de este documento.
 
-## Diagrama
+## Diagrama (arquitectura final, NF4)
 
 ```mermaid
 flowchart TD
-    subgraph Batch["Pipeline batch (se ejecuta antes de arrancar el servidor)"]
+    U["Usuario"] -->|"start.ps1 · python -m src.run · docker compose up"| R
+
+    subgraph Arranque["Arranque con un solo comando (src/run.py)"]
+        R{"¿Faltan la base de datos<br/>o el modelo?"}
+    end
+
+    subgraph Batch["Pipeline batch (solo si falta algo o con --reconstruir)"]
         A["Data Layer<br/>data/raw/subjective/<br/>SoccerMon: sesiones y bienestar"]
-        B["ingest.py<br/>Limpieza y validación"]
-        C["features.py<br/>Features y etiqueta"]
+        B["ingest.py<br/>Limpieza y validación<br/>conserva las predicciones"]
+        C["features.py<br/>21 features y etiqueta"]
         D["train.py<br/>Validación temporal y métricas"]
         A --> B --> C
         C -->|dataset_modelado.csv| D
     end
 
+    R -->|sí| A
+    R -->|no| H
+
     E[("Persistencia: SQLite<br/>deportista, sesion, bienestar,<br/>metricas_derivadas, prediccion")]
-    F["Modelo serializado<br/>models/modelo.joblib<br/>imputador + Random Forest + metadatos"]
-    G["docs/experiments/<br/>Métricas"]
+    F["Modelo serializado<br/>models/modelo.joblib<br/>+ metadata.json (versión)"]
+    G["docs/experiments/<br/>metricas_v1.0.json"]
 
     B --> E
     C --> E
     D --> F
     D --> G
 
-    subgraph Servidor["Un solo servidor: uvicorn src.backend.main:app"]
-        H["API Layer: FastAPI<br/>main.py, api.py, models.py, services.py"]
-        I["Frontend Layer<br/>HTML, JS y Chart.js como archivos estáticos"]
+    subgraph Servidor["Un solo servidor (uvicorn), local o en Docker"]
+        H["API FastAPI<br/>/predict · /athletes · /history<br/>/health · /model<br/>cabeceras de seguridad"]
+        I["Dashboard<br/>HTML, JS y Chart.js"]
+        L["logs/athletaguard.log<br/>peticiones y predicciones"]
     end
 
     E <-->|lee métricas y guarda predicciones| H
     F -->|carga el modelo| H
+    G -->|métricas de test| H
+    H --> L
     I <-->|JSON| H
     J["Navegador"] -->|http://localhost:8000| I
+
+    CI["GitHub Actions<br/>52 pruebas en cada push<br/>(incluidas las de navegador)"] -.->|verifica| Servidor
 ```
 
 ## Explicación del flujo

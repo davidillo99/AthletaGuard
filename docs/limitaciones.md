@@ -1,6 +1,6 @@
 # Limitaciones actuales
 
-Listado de los problemas conocidos en la entrega NF3. Las métricas proceden de `docs/experiments/metricas_v1.0.md`.
+Listado de los problemas conocidos en la entrega final (NF4, versión 1.1). Las métricas proceden de `docs/experiments/metricas_v1.0.md`.
 
 ## Bugs conocidos
 
@@ -8,10 +8,9 @@ No hay bugs conocidos que impidan el flujo completo. Estos comportamientos puede
 
 1. **La fecha prevista puede ser de 2022.** Sin fecha, la predicción usa el último día válido, y los datos acaban en 2021. El sistema no trabaja con datos actuales.
 2. **Aviso de obsolescencia en las pruebas.** Starlette recomienda sustituir `httpx` por `httpx2` en el cliente de pruebas. No afecta a los resultados.
-3. **Los selectores de fecha admiten días sin datos.** El error se muestra después, al pedir la predicción (422).
-4. **Reentrenar modifica un archivo versionado.** `models/metadata.json` guarda la fecha de entrenamiento, así que aparece como cambiado en Git. Las métricas no cambian.
-5. **El filtro de fechas también afecta al histórico de predicciones.** Se filtra por el día de los datos, por lo que una predicción fuera del periodo elegido no aparece en la tabla.
-6. **Clientes distintos del navegador pueden tardar unos 2 segundos con `localhost`.** Por defecto el servidor escucha solo en `127.0.0.1` (variable `HOST`); en la prueba con PowerShell, la petición por `localhost` tardó 2,1 segundos. En el navegador no supone un problema; también se puede usar `http://127.0.0.1:8000`.
+3. **Reentrenar modifica un archivo versionado.** `models/metadata.json` guarda la fecha de entrenamiento, así que aparece como cambiado en Git. Las métricas no cambian.
+4. **El filtro de fechas también afecta al histórico de predicciones.** Se filtra por el día de los datos, por lo que una predicción fuera del periodo elegido no aparece en la tabla.
+5. **Clientes distintos del navegador pueden tardar unos 2 segundos con `localhost`.** Por defecto el servidor escucha solo en `127.0.0.1` (variable `HOST`); en la prueba con PowerShell, la petición por `localhost` tardó 2,1 segundos. En el navegador no supone un problema; también se puede usar `http://127.0.0.1:8000`.
 
 ## Limitaciones del modelo
 
@@ -57,18 +56,21 @@ No hay bugs conocidos que impidan el flujo completo. Estos comportamientos puede
 | HU02, consultar entrenamientos | Parcial: tabla de las 20 últimas sesiones, sin vista de detalle |
 | HU03, carga semanal | Completa, con filtro temporal |
 | HU06, evolución de HRV | Sustituida por bienestar |
-| Pruebas del frontend | Comprobación en navegador real, sin pruebas automáticas en el repositorio |
-| Otros sistemas | Solo verificado en Windows 11 con Python 3.14; `start.sh` y los comandos de Linux y macOS no se han ejecutado |
+| Pruebas del frontend | 4 pruebas de interacción con Playwright (`tests/test_navegador.py`); cubren el flujo principal, no todos los gráficos |
+| Otros sistemas | Verificado en Windows 11 con Python 3.14. `start.sh` y los comandos de Linux y macOS no se han ejecutado en local; la integración continua ejecuta las pruebas en Ubuntu |
+| Docker | `Dockerfile` y `docker-compose.yml` escritos, pero la imagen no se ha podido construir en el equipo de desarrollo: el antivirus intercepta las conexiones HTTPS y `pip` falla dentro del contenedor. No está verificado |
 | Portabilidad del modelo | El `.joblib` depende de las versiones instaladas; por eso se regenera en lugar de versionarse |
 | Reproducibilidad | Métricas idénticas al repetir en este equipo; no se ha comprobado en otro hardware |
 | Seguridad | Sin autenticación ni HTTPS: pensado para uso local. Solo cabeceras de seguridad básicas |
 
-## Pendiente para NF4
+## Pendiente después de NF4
 
-- Frontend con React y persistencia con PostgreSQL.
+En NF4 se ha priorizado que el producto arranque con un comando, sea robusto y esté probado (ver `CHANGELOG.md`). Queda fuera, de forma consciente:
+
+- Frontend con React y persistencia con PostgreSQL: el dashboard actual cubre las historias de usuario y SQLite basta para un solo usuario local.
 - Comparación con XGBoost o LightGBM y, si los datos lo justifican, LSTM o 1D-CNN.
-- Autenticación y endpoint `GET /athletes/{id}/risk`.
+- Autenticación, HTTPS y endpoint `GET /athletes/{id}/risk`.
 - Recomendaciones adaptativas de intensidad, siempre como apoyo.
 - Explicabilidad de cada predicción.
-- Despliegue e integración continua.
+- Despliegue en la nube (justificación en `docs/guia_despliegue.md`).
 - Revisión de la etiqueta y del sentido de las escalas con el cuestionario original.

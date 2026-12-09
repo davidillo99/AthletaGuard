@@ -22,11 +22,17 @@ AthletaGuard/
 │   ├── AthletaGuard_NF2_Documentacion_Diseno_Tecnico_Corregido.pdf
 │   ├── checklist_reproducibilidad.md
 │   ├── estructura_repo.txt
+│   ├── guia_despliegue.md
+│   ├── guia_tecnica.md
+│   ├── guia_usuario.md
 │   ├── limitaciones.md
 │   ├── NF1_Presentacion_alineacion_viabilidad_Sport_Analytics_Model_Training.pdf
 │   └── NF3_borrador.md
 ├── environment/
 │   └── python_version.txt
+├── .github/
+│   └── workflows/
+│       └── pruebas.yml
 ├── models/
 │   └── metadata.json
 ├── notebooks/
@@ -49,21 +55,33 @@ AthletaGuard/
 │   │   ├── ingest.py
 │   │   └── train.py
 │   ├── __init__.py
-│   └── config.py
+│   ├── config.py
+│   ├── logs.py
+│   └── run.py
 ├── tests/
 │   ├── test_api.py
 │   ├── test_features.py
-│   └── test_pipeline.py
+│   ├── test_navegador.py
+│   ├── test_pipeline.py
+│   └── test_run.py
+├── CHANGELOG.md
+├── docker-compose.yml
+├── Dockerfile
+├── .dockerignore
 ├── .env.example
 ├── .gitattributes
 ├── .gitignore
 ├── pytest.ini
 ├── README.md
-└── requirements.txt
+├── requirements-dev.txt
+├── requirements.txt
+├── start.ps1
+└── start.sh
 
 Archivos generados, no versionados:
 - data/processed/: athletaguard.db y CSV limpios, creados por src/pipeline/ingest.py.
 - models/modelo.joblib: modelo con sus metadatos, creado por src/pipeline/train.py.
+- logs/: logs de ejecución, creados por src/logs.py.
 
 EXPLICACIÓN POR MÓDULO
 
@@ -73,10 +91,21 @@ Raíz
 - .env.example: variables de entorno de ejemplo, sin secretos.
 - .gitattributes: conserva los datos originales byte a byte al clonar.
 - .gitignore: excluye entornos, secretos y artefactos que se regeneran.
-- pytest.ini: permite importar src desde las pruebas.
+- pytest.ini: permite importar src desde las pruebas y registra la marca "navegador".
+- requirements-dev.txt: dependencias de desarrollo (Playwright).
+- CHANGELOG.md: cambios de cada versión.
+- start.ps1 / start.sh: arranque con un solo comando (start.sh sin probar).
+- Dockerfile, docker-compose.yml, .dockerignore: imagen y arranque con Docker (sin verificar).
+- .github/workflows/pruebas.yml: integración continua con GitHub Actions.
 
 src/config.py
-- Lee DB_PATH, MODEL_PATH y PORT del entorno o de .env, con valores por defecto.
+- Lee DB_PATH, MODEL_PATH, PORT, HOST, LOG_PATH y LOG_LEVEL del entorno o de .env, con valores por defecto.
+
+src/run.py
+- Arranque con un solo comando: ingesta y entrenamiento si faltan, y servidor.
+
+src/logs.py
+- Logs en consola y en archivo rotativo.
 
 src/pipeline/ (proceso batch)
 - ingest.py: lee, limpia y valida los datos, informa de los descartes y carga SQLite y data/processed/.

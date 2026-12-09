@@ -137,6 +137,7 @@ Ejemplo:
 | `GET /athletes` | Lista las deportistas |
 | `GET /athletes/{id}/history` | Métricas, carga semanal, bienestar, sesiones y predicciones; admite `desde` y `hasta` |
 | `GET /health` | Estado de la base de datos y del modelo |
+| `GET /model` | Modelo en servicio: versión, fecha de entrenamiento, umbrales, AUC-PR de test (global, referencias y por equipo) y número de predicciones registradas |
 
 Errores: `422` si la entrada no es válida o no se puede predecir para esa fecha, `404` si la deportista no existe y `503` si falta el modelo o la base de datos.
 
@@ -150,7 +151,29 @@ Con el entorno activado:
 python -m pytest
 ```
 
-El resultado de la última ejecución está en [docs/evidencias/pytest_resultado.txt](docs/evidencias/pytest_resultado.txt). La prueba del modelo real se omite si todavía no se ha ejecutado el entrenamiento.
+Hay 52 pruebas: features, limpieza y entrenamiento (`test_features.py`, `test_pipeline.py`), API (`test_api.py`), arranque (`test_run.py`) y **4 pruebas de interacción en un navegador real** (`test_navegador.py`). La prueba del modelo real se omite si todavía no se ha ejecutado el entrenamiento.
+
+Las pruebas de navegador usan Playwright, que es opcional y no lo necesita la aplicación:
+
+```text
+python -m pip install -r requirements-dev.txt
+python -m playwright install chromium   # no hace falta si Microsoft Edge está instalado
+```
+
+Sin Playwright, esas 4 pruebas se omiten. **Integración continua:** GitHub Actions (`.github/workflows/pruebas.yml`) ejecuta la suite completa, incluidas las pruebas de navegador, en cada push y pull request.
+
+El resultado de la última ejecución está en [docs/evidencias/pytest_resultado.txt](docs/evidencias/pytest_resultado.txt).
+
+## Documentación
+
+| Documento | Contenido |
+|---|---|
+| [docs/guia_usuario.md](docs/guia_usuario.md) | Uso del dashboard paso a paso |
+| [docs/guia_tecnica.md](docs/guia_tecnica.md) | Módulos, flujo de una predicción, API, base de datos, pruebas y versionado del modelo |
+| [docs/guia_despliegue.md](docs/guia_despliegue.md) | Ejecución local, Docker y por qué no se despliega en la nube |
+| [docs/arquitectura.md](docs/arquitectura.md) | Arquitectura final y comparación con el diseño de NF2 |
+| [docs/limitaciones.md](docs/limitaciones.md) | Limitaciones conocidas |
+| [CHANGELOG.md](CHANGELOG.md) | Cambios de cada versión |
 
 ## Estructura del repositorio
 
@@ -164,7 +187,9 @@ src/run.py       Arranque con un solo comando
 src/pipeline/    Ingesta, features y entrenamiento
 src/backend/     API FastAPI, esquemas y servicios
 src/frontend/    Dashboard en HTML, JavaScript y Chart.js
-tests/           Pruebas automatizadas
+tests/           Pruebas automatizadas (incluidas las de navegador)
+.github/workflows/  Integración continua (GitHub Actions)
+requirements-dev.txt  Dependencias de desarrollo (Playwright)
 notebooks/       Exploración reproducible de los datos
 environment/     Versión de Python utilizada
 docs/            Documentos de NF1 y NF2, documentación de NF3, experimentos y evidencias
@@ -188,6 +213,7 @@ Chart.js 4.4.9 se incluye en `src/frontend/chart.umd.js` bajo licencia MIT.
 
 ## Estado actual
 
-- **Completo:** ciclo datos → features → modelo → API → persistencia → dashboard, reproducible desde cero.
+- **Completo:** ciclo datos → features → modelo → API → persistencia → dashboard, reproducible desde cero y arrancable con un solo comando (`.\start.ps1` o `python -m src.run`).
+- **Versión entregada:** tag `v1.0.0` (ver [CHANGELOG.md](CHANGELOG.md)).
 - **Resultado en test (01/07/2021 a 31/12/2021):** AUC-PR de 0,470, frente a 0,246 de la referencia de persistencia y 0,156 de la Dummy. Detalle en [docs/experiments/metricas_v1.0.md](docs/experiments/metricas_v1.0.md).
 - **Limitaciones principales:** el modelo predice fatiga percibida, no lesiones; en riesgo alto, unas 6 de cada 10 alertas son falsas; rinde peor en uno de los equipos; y la carga aporta poco frente al bienestar. La lista completa está en [docs/limitaciones.md](docs/limitaciones.md).

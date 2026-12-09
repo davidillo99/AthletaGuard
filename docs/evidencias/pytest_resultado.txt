@@ -1,46 +1,68 @@
 ============================= test session starts =============================
-platform win32 -- Python 3.14.3, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\David\AppData\Local\Temp\claude\b6879cd429a48ef1\d62b6677-63b6-43e4-a930-4602f923ea47\scratchpad\limpio2\.venv\Scripts\python.exe
-rootdir: C:\Users\David\AppData\Local\Temp\claude\b6879cd429a48ef1\d62b6677-63b6-43e4-a930-4602f923ea47\scratchpad\limpio2
+platform win32 -- Python 3.14.2, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\iviag\Documents\AthletaGuard\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\iviag\Documents\AthletaGuard
 configfile: pytest.ini
 plugins: anyio-4.16.0
-collecting ... collected 31 items
-
-tests/test_api.py::test_health PASSED                                    [  3%]
-tests/test_api.py::test_listar_deportistas PASSED                        [  6%]
-tests/test_api.py::test_predict_valido_y_se_guarda_en_el_historial PASSED [  9%]
-tests/test_api.py::test_predict_sin_fecha_usa_el_ultimo_dia_valido PASSED [ 12%]
-tests/test_api.py::test_predict_entrada_invalida_devuelve_422[cuerpo0] PASSED [ 16%]
-tests/test_api.py::test_predict_entrada_invalida_devuelve_422[cuerpo1] PASSED [ 19%]
-tests/test_api.py::test_predict_entrada_invalida_devuelve_422[cuerpo2] PASSED [ 22%]
-tests/test_api.py::test_predict_entrada_invalida_devuelve_422[cuerpo3] PASSED [ 25%]
-tests/test_api.py::test_predict_entrada_invalida_devuelve_422[cuerpo4] PASSED [ 29%]
-tests/test_api.py::test_predict_fecha_no_valida_devuelve_422_y_no_guarda[2021-03-09] PASSED [ 32%]
-tests/test_api.py::test_predict_fecha_no_valida_devuelve_422_y_no_guarda[2021-03-11] PASSED [ 35%]
-tests/test_api.py::test_predict_fecha_no_valida_devuelve_422_y_no_guarda[2030-01-01] PASSED [ 38%]
-tests/test_api.py::test_deportista_inexistente_devuelve_404 PASSED       [ 41%]
-tests/test_api.py::test_sin_modelo_devuelve_503 PASSED                   [ 45%]
-tests/test_api.py::test_sin_base_de_datos_devuelve_503 PASSED            [ 48%]
-tests/test_api.py::test_historial_filtra_por_fechas PASSED               [ 51%]
-tests/test_api.py::test_el_dashboard_se_sirve_en_la_raiz PASSED          [ 54%]
-tests/test_features.py::test_las_features_no_usan_datos_futuros PASSED   [ 58%]
-tests/test_features.py::test_ventanas_de_carga_y_acwr PASSED             [ 61%]
-tests/test_features.py::test_acwr_nulo_sin_carga_cronica PASSED          [ 64%]
-tests/test_features.py::test_racha_sin_seguimiento_empieza_en_14_dias PASSED [ 67%]
-tests/test_features.py::test_etiqueta_mira_solo_al_dia_siguiente PASSED  [ 70%]
-tests/test_features.py::test_dataset_excluye_filas_no_validas PASSED     [ 74%]
-tests/test_pipeline.py::test_limpiar_sesiones_descarta_y_cuenta_cada_motivo PASSED [ 77%]
-tests/test_pipeline.py::test_limpiar_bienestar_anula_solo_el_valor_erroneo PASSED [ 80%]
-tests/test_pipeline.py::test_lectura_de_los_datos_reales PASSED          [ 83%]
-tests/test_pipeline.py::test_alias_consecutivos_por_equipo PASSED        [ 87%]
-tests/test_pipeline.py::test_separacion_y_cortes_respetan_el_orden_temporal PASSED [ 90%]
-tests/test_pipeline.py::test_umbrales_y_niveles_de_riesgo PASSED         [ 93%]
-tests/test_pipeline.py::test_umbrales_incoherentes_detienen_el_entrenamiento PASSED [ 96%]
-tests/test_pipeline.py::test_el_modelo_guardado_carga_y_predice PASSED   [100%]
-
+collecting ... collected 52 items
+tests/test_api.py::test_health PASSED                                    [  1%]
+tests/test_api.py::test_listar_deportistas PASSED                        [  3%]
+tests/test_api.py::test_predict_valido_y_se_guarda_en_el_historial PASSED [  5%]
+tests/test_api.py::test_predict_sin_fecha_usa_el_ultimo_dia_valido PASSED [  7%]
+tests/test_api.py::test_predict_entrada_invalida_devuelve_422[cuerpo0] PASSED [  9%]
+tests/test_api.py::test_predict_entrada_invalida_devuelve_422[cuerpo1] PASSED [ 11%]
+tests/test_api.py::test_predict_entrada_invalida_devuelve_422[cuerpo2] PASSED [ 13%]
+tests/test_api.py::test_predict_entrada_invalida_devuelve_422[cuerpo3] PASSED [ 15%]
+tests/test_api.py::test_predict_entrada_invalida_devuelve_422[cuerpo4] PASSED [ 17%]
+tests/test_api.py::test_predict_fecha_no_valida_devuelve_422_y_no_guarda[2021-03-09] PASSED [ 19%]
+tests/test_api.py::test_predict_fecha_no_valida_devuelve_422_y_no_guarda[2021-03-11] PASSED [ 21%]
+tests/test_api.py::test_predict_fecha_no_valida_devuelve_422_y_no_guarda[2030-01-01] PASSED [ 23%]
+tests/test_api.py::test_deportista_inexistente_devuelve_404 PASSED       [ 25%]
+tests/test_api.py::test_sin_modelo_devuelve_503 PASSED                   [ 26%]
+tests/test_api.py::test_sin_base_de_datos_devuelve_503 PASSED            [ 28%]
+tests/test_api.py::test_historial_filtra_por_fechas PASSED               [ 30%]
+tests/test_api.py::test_el_dashboard_se_sirve_en_la_raiz PASSED          [ 32%]
+tests/test_api.py::test_repetir_una_prediccion_no_crea_otra_fila PASSED  [ 34%]
+tests/test_api.py::test_migracion_elimina_repetidas_y_crea_el_indice PASSED [ 36%]
+tests/test_api.py::test_cabeceras_de_seguridad[/health] PASSED           [ 38%]
+tests/test_api.py::test_cabeceras_de_seguridad[/] PASSED                 [ 40%]
+tests/test_api.py::test_model_informa_de_la_version_y_cuenta_predicciones PASSED [ 42%]
+tests/test_api.py::test_model_lee_las_metricas_de_su_version PASSED      [ 44%]
+tests/test_api.py::test_model_sin_modelo_devuelve_503 PASSED             [ 46%]
+tests/test_features.py::test_las_features_no_usan_datos_futuros PASSED   [ 48%]
+tests/test_features.py::test_ventanas_de_carga_y_acwr PASSED             [ 50%]
+tests/test_features.py::test_acwr_nulo_sin_carga_cronica PASSED          [ 51%]
+tests/test_features.py::test_racha_sin_seguimiento_empieza_en_14_dias PASSED [ 53%]
+tests/test_features.py::test_etiqueta_mira_solo_al_dia_siguiente PASSED  [ 55%]
+tests/test_features.py::test_dataset_excluye_filas_no_validas PASSED     [ 57%]
+tests/test_navegador.py::test_el_dashboard_carga_deportistas_aviso_y_estado PASSED [ 59%]
+tests/test_navegador.py::test_calcular_riesgo_dos_veces_deja_una_sola_fila PASSED [ 61%]
+tests/test_navegador.py::test_una_fecha_sin_historial_muestra_el_error PASSED [ 63%]
+tests/test_navegador.py::test_los_calendarios_se_limitan_al_periodo_con_datos PASSED [ 65%]
+tests/test_pipeline.py::test_limpiar_sesiones_descarta_y_cuenta_cada_motivo PASSED [ 67%]
+tests/test_pipeline.py::test_limpiar_bienestar_anula_solo_el_valor_erroneo PASSED [ 69%]
+tests/test_pipeline.py::test_lectura_de_los_datos_reales PASSED          [ 71%]
+tests/test_pipeline.py::test_alias_consecutivos_por_equipo PASSED        [ 73%]
+tests/test_pipeline.py::test_separacion_y_cortes_respetan_el_orden_temporal PASSED [ 75%]
+tests/test_pipeline.py::test_umbrales_y_niveles_de_riesgo PASSED         [ 76%]
+tests/test_pipeline.py::test_umbrales_incoherentes_detienen_el_entrenamiento PASSED [ 78%]
+tests/test_pipeline.py::test_el_modelo_guardado_carga_y_predice PASSED   [ 80%]
+tests/test_pipeline.py::test_la_ingesta_conserva_las_predicciones PASSED [ 82%]
+tests/test_pipeline.py::test_la_ingesta_sin_base_de_datos_previa_no_falla PASSED [ 84%]
+tests/test_run.py::test_sin_nada_ejecuta_ingesta_y_entrenamiento PASSED  [ 86%]
+tests/test_run.py::test_con_todo_preparado_salta_los_dos_pasos PASSED    [ 88%]
+tests/test_run.py::test_solo_falta_el_modelo PASSED                      [ 90%]
+tests/test_run.py::test_falta_el_dataset_repite_la_ingesta_y_reentrena PASSED [ 92%]
+tests/test_run.py::test_reconstruir_repite_todo PASSED                   [ 94%]
+tests/test_run.py::test_solo_preparar_no_arranca_el_servidor PASSED      [ 96%]
+tests/test_run.py::test_main_pasa_host_y_puerto_a_uvicorn PASSED         [ 98%]
+tests/test_run.py::test_argumentos_por_defecto_salen_de_la_configuracion PASSED [100%]
 ============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\telemetry\_api.py:10
+  C:\Users\iviag\Documents\AthletaGuard\.venv\Lib\site-packages\fastapi\telemetry\_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
 .venv\Lib\site-packages\fastapi\testclient.py:1
-  C:\Users\David\AppData\Local\Temp\claude\b6879cd429a48ef1\d62b6677-63b6-43e4-a930-4602f923ea47\scratchpad\limpio2\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  C:\Users\iviag\Documents\AthletaGuard\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
-
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-======================== 31 passed, 1 warning in 4.44s ========================
+======================= 52 passed, 2 warnings in 6.25s ========================
